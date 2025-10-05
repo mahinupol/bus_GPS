@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UIU Shuttle Live Tracker</title>
+<script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+<link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet" />
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
+
+// ---------------- Firebase config ----------------
+const firebaseConfig = {
+  apiKey: "AIzaSyD43MZ4DSKnjmBNSEuhNl01SKxIKKkTLf4",
+  authDomain: "uiushuttle-tracker.firebaseapp.com",
+  databaseURL: "https://uiushuttle-tracker-default-rtdb.firebaseio.com/",
+  projectId: "uiushuttle-tracker",
+  storageBucket: "uiushuttle-tracker.firebasestorage.app",
+  messagingSenderId: "494628485113",
+  appId: "1:494628485113:web:734f12b06092791f532f28",
+  measurementId: "G-2D4B7YL384"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ---------------- Mapbox setup ----------------
+mapboxgl.accessToken = "pk.eyJ1IjoibWFoaW51cG9sIiwiYSI6ImNtZnc5ZW90bzA2a2Yya3IzMTRzb2hvZ3oifQ.RwT2428XFaonTdFSsk2ZWg";
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/streets-v12',
+  zoom: 15,
+  center: [90.375, 23.75]
+});
+map.on('load', () => { map.resize(); });
+
+// ---------------- Bus markers ----------------
+const busIcon = 'https://w7.pngwing.com/pngs/689/459/png-transparent-bus-computer-icons-transport-bus-school-bus-public-transport-transport-thumbnail.png';
+const buses = { bus1: null, bus2: null, bus3: null };
+const busCoords = { bus1: null, bus2: null, bus3: null }; // store latest coordinates
+let currentBus = 'bus1';
+
+function updateBus(busId, lat, lng) {
+  if (!lat || !lng) return;
+
+  // store latest coordinates
+  busCoords[busId] = [lng, lat];
+
+  if (!buses[busId]) {
+    const el = document.createElement('div');
+    el.style.backgroundImage = `url(${busIcon})`;
+    el.style.width = '40px';
+    el.style.height = '40px';
+    el.style.backgroundSize = 'cover';
+    buses[busId] = new mapboxgl.Marker(el).setLngLat([lng, lat]).addTo(map);
+  } else {
+    buses[busId].setLngLat([lng, lat]);
+  }
+
+  // center map if this is the currently selected bus
+  if (currentBus === busId) map.setCenter([lng, lat]);
+}
+
+// ---------------- Bus selection ----------------
+function selectBus(busId) {
+  currentBus = busId;
+  document.querySelectorAll('.bus-btn').forEach(btn => btn.classList.remove('active'));
+  document.getElementById(busId).classList.add('active');
+
+  // center map on the latest known coordinates
+  if (busCoords[busId]) {
+    map.setCenter(busCoords[busId]);
+  }
+}
+
+// Attach selectBus to window so buttons can call it
+window.selectBus = selectBus;
+
+// ---------------- Listen to Firebase updates ----------------
+onValue(ref(db, "bus1"), (snap) => { const d = snap.val(); if(d) updateBus('bus1', d.lat, d.lng); });
+onValue(ref(db, "bus2"), (snap) => { const d = snap.val(); if(d) updateBus('bus2', d.lat, d.lng); });
+onValue(ref(db, "bus3"), (snap) => { const d = snap.val(); if(d) updateBus('bus3', d.lat, d.lng); });
+
+// ---------------- Default selection on page load ----------------
+window.onload = () => selectBus('bus1');
+
+</script>
+
+<style>
+body, html { margin: 0; height: 100%; font-family: Arial, sans-serif; }
+#map { width: 100%; height: 100vh; }
+.topbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 10; background: #fff; padding: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+.bus-btn { margin: 0 5px; padding: 8px 16px; border: none; border-radius: 5px; background: #007bff; color: white; cursor: pointer; font-weight: bold; }
+.bus-btn.active { background: #28a745; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button class="bus-btn" id="bus1" onclick="selectBus('bus1')">Bus 1</button>
+  <button class="bus-btn" id="bus2" onclick="selectBus('bus2')">Bus 2</button>
+  <button class="bus-btn" id="bus3" onclick="selectBus('bus3')">Bus 3</button>
+</div>
+<div id="map"></div>
+</body>
+</html>
